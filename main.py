@@ -213,17 +213,21 @@ def run(selftest=False):
                         if obj and obj.kind == "bench":          # queue a craft order
                             name, ins, _o = S.RECIPES[world.sel_recipe]
                             if world.afford(ins):
+                                world.reserve(ins)               # commit mats to the order
                                 world.orders.append({"job": "craft", "station": "bench",
                                                      "recipe": world.sel_recipe,
+                                                     "cost": dict(ins),
                                                      "center": obj.center, "taken": False})
                                 world.set_notice("Order: craft " + name)
                             else:
                                 world.set_notice("Need " + ", ".join(f"{v} {k}" for k, v in ins.items()))
                         elif obj and obj.kind == "smelter":      # queue a smelt order
-                            if world.stock["ore"] >= 1 and world.stock["wood"] >= 1:
+                            cost = {"ore": 1, "wood": 1}
+                            if world.afford(cost):
+                                world.reserve(cost)
                                 world.orders.append({"job": "craft", "station": "smelter",
-                                                     "recipe": None, "center": obj.center,
-                                                     "taken": False})
+                                                     "recipe": None, "cost": cost,
+                                                     "center": obj.center, "taken": False})
                                 world.set_notice("Order: smelt")
                             else:
                                 world.set_notice("Need ore + wood")

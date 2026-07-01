@@ -394,10 +394,10 @@ class Character:
             if self._at(a["target"]):
                 a["work"] += gdt
                 if a["work"] >= self._work_time("crafting"):
-                    if o.get("station") == "smelter":
-                        msg, col = world.smelt()
+                    if o.get("station") == "smelter":   # mats reserved at order time
+                        msg, col = world.smelt_paid()
                     else:
-                        msg, col = world.do_craft(o["recipe"])
+                        msg, col = world.craft_paid(o["recipe"])
                     self.say(msg, col)
                     self._gain_skill("crafting")
                     if o in world.orders:

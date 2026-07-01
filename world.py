@@ -436,13 +436,6 @@ class World:
             self.paths_dirty = True
         self.orders.remove(o)
 
-    def do_craft(self, recipe_idx):
-        saved = self.sel_recipe
-        self.sel_recipe = recipe_idx
-        result = self.craft()
-        self.sel_recipe = saved
-        return result
-
     # -- simulation ----------------------------------------------------
     def update(self, gdt):
         rate = S.CROP_SEASON_RATE.get(self.season, 1.0)
@@ -510,6 +503,12 @@ class World:
             return (f"need {name} mats", S.C_BAD)
         for k, v in ins.items():
             self.stock[k] -= v
+        return self.craft_paid(self.sel_recipe)
+
+    def craft_paid(self, recipe_idx):
+        """Produce a recipe's outputs — materials were already paid
+        (reserved when the order was placed)."""
+        _name, _ins, outs = S.RECIPES[recipe_idx]
         if "tool" in outs:
             kind, mat = outs["tool"]
             self.tools.append({"kind": kind, "mat": mat, "uses": S.TOOL_USES[mat]})
@@ -522,20 +521,27 @@ class World:
         if self.stock["ore"] >= 1 and self.stock["wood"] >= 1:
             self.stock["ore"] -= 1
             self.stock["wood"] -= 1            # wood as fuel
-            self.stock["ingot"] += 1
-            return ("+1 ingot", S.C_GOLD)
+            return self.smelt_paid()
         return ("need ore + wood", S.C_BAD)
 
+    def smelt_paid(self):
+        """Ore + fuel were reserved with the order; just pour the ingot."""
+        self.stock["ingot"] += 1
+        return ("+1 ingot", S.C_GOLD)
+
     def use_tool(self, kind):
-        """Spend one use of a tool of this kind. Returns 'used', 'broke', or None."""
-        for tl in self.tools:
-            if tl["kind"] == kind and tl["uses"] > 0:
-                tl["uses"] -= 1
-                if tl["uses"] <= 0:
-                    self.tools.remove(tl)
-                    return "broke"
-                return "used"
-        return None
+        """Spend one use of a tool of this kind — most-worn first, so a
+        fresh metal tool isn't wasted while a battered one sits idle.
+        Returns 'used', 'broke', or None."""
+        cands = [t for t in self.tools if t["kind"] == kind and t["uses"] > 0]
+        if not cands:
+            return None
+        tl = min(cands, key=lambda t: t["uses"])
+        tl["uses"] -= 1
+        if tl["uses"] <= 0:
+            self.tools.remove(tl)
+            return "broke"
+        return "used"
 
     def mine_tile(self, tx, ty):
         t = self.tiles[ty][tx]
