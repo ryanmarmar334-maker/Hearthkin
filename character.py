@@ -40,7 +40,7 @@ class Character:
     _next_id = 0
 
     def __init__(self, name, race, color, traits, home, x, y, player_rel=20.0,
-                 gender="?", controlled=False):
+                 gender="?", controlled=False, age=30.0):
         self.id = Character._next_id
         Character._next_id += 1
         self.name = name
@@ -69,6 +69,8 @@ class Character:
         self.health = S.HEALTH_MAX  # drains while starving/parched/exposed
         self._warn_t = 0.0        # throttles "starving!" style warnings
         self.thoughts = []        # timed mood buffs/debuffs: {text, mood, t}
+        self.age = float(age)     # in years; ticks with the calendar (dynasty seed)
+        self.opinions = []        # why they feel that way about YOU: {text, delta, t}
 
     @property
     def pos(self):
@@ -99,6 +101,17 @@ class Character:
     # -- player requests ----------------------------------------------
     def say(self, text, color):
         self.floats.append({"text": text, "color": color, "t": 2.6})
+
+    def add_opinion(self, delta, text, dur=S.OPINION_TIME):
+        """Shift how much they like YOU, with a reason they remember —
+        CK2-style legible opinion. Repeats stack into one entry."""
+        self.player_rel = max(-100.0, min(100.0, self.player_rel + delta))
+        for op in self.opinions:
+            if op["text"] == text:
+                op["delta"] += delta
+                op["t"] = dur
+                return
+        self.opinions.append({"text": text, "delta": delta, "t": dur})
 
     def think(self, text, mood, dur=S.THOUGHT_TIME):
         """Add (or refresh) a timed mood buff/debuff — the Sims-style story."""
@@ -138,7 +151,7 @@ class Character:
 
         if willingness >= S.REQUEST_THRESHOLD:
             self.action = action
-            self.player_rel = min(100.0, self.player_rel + 3.0)
+            self.add_opinion(+3, "did you a favor")
             if urge > 55:
                 reply = "Was headed there anyway."
             elif like > 40:
@@ -156,6 +169,7 @@ class Character:
             reply = "Not in the mood."
         else:
             reply = "Maybe later."
+        self.add_opinion(-1, "you pestered them")
         self.say("No.", S.C_BAD)
         return False, reply
 
@@ -169,9 +183,13 @@ class Character:
             self._choose(world, others)
         if self.action:
             self._perform(gdt, world, others)
+        self.age += gdt / S.YEAR_SECONDS              # everyone ages (dynasty seed)
         for th in self.thoughts:
             th["t"] -= gdt
         self.thoughts = [th for th in self.thoughts if th["t"] > 0]
+        for op in self.opinions:
+            op["t"] -= gdt
+        self.opinions = [op for op in self.opinions if op["t"] > 0]
         self._update_mood()
         for f in self.floats:
             f["t"] -= gdt
@@ -413,6 +431,8 @@ class Character:
             if self._near(p.pos, S.TALK_RADIUS):
                 self._socialize(p, gdt)
             if self.needs["social"] >= S.SATED:
+                if p.controlled:                     # time spent with YOU counts
+                    self.add_opinion(+2, "enjoyed your company")
                 self.action = None
             return
 

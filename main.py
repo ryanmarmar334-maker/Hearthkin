@@ -16,12 +16,12 @@ from character import Character
 def make_villagers(world):
     h = world.homes
     you = Character("You", "Human", (236, 226, 138), ["Cheerful"], h[0], 480, 360,
-                    player_rel=100, gender="M", controlled=True)
+                    player_rel=100, gender="M", controlled=True, age=25)
     return [
         you,
-        Character("Eldra", "Wood Elf",  (120, 200, 130), ["Cheerful", "Loner"],     h[0], 130, 110, player_rel=28, gender="F"),
-        Character("Brakka", "Hill Dwarf", (210, 150, 90), ["Glutton", "Hardy"],     h[1], 760, 600, player_rel=8, gender="M"),
-        Character("Pip",   "Halfling",  (180, 140, 220), ["Gregarious", "Lazy"],    h[2], 140, 560, player_rel=44, gender="F"),
+        Character("Eldra", "Wood Elf",  (120, 200, 130), ["Cheerful", "Loner"],     h[0], 130, 110, player_rel=28, gender="F", age=68),
+        Character("Brakka", "Hill Dwarf", (210, 150, 90), ["Glutton", "Hardy"],     h[1], 760, 600, player_rel=8, gender="M", age=51),
+        Character("Pip",   "Halfling",  (180, 140, 220), ["Gregarious", "Lazy"],    h[2], 140, 560, player_rel=44, gender="F", age=33),
     ]
 
 

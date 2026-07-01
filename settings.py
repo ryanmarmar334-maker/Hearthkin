@@ -92,6 +92,8 @@ DAYS_PER_MONTH = DAYS_PER_WEEK * WEEKS_PER_MONTH     # 28
 MONTHS_PER_YEAR = 4
 DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR     # 112
 SEASONS = ["Spring", "Summer", "Autumn", "Winter"]   # one season per month
+YEAR_SECONDS = DAY_SECONDS * DAYS_PER_YEAR           # a year of game-seconds
+OPINION_TIME = 1800.0     # how long an opinion reason stays legible (~1.5 days)
 # fraction of each day that is daylight, by season (winter short, summer long)
 DAYLIGHT = {"Spring": 0.50, "Summer": 0.70, "Autumn": 0.50, "Winter": 0.30}
 TWILIGHT = 0.05           # dawn/dusk ramp length (fraction of a day)

@@ -116,7 +116,7 @@ def draw_panel(surf, font, big, selected, villagers, world):
     pygame.draw.circle(surf, c.color, (x + 12, y + 10), 11)
     surf.blit(big.render(c.name, True, S.C_TEXT), (x + 32, y - 2))
     gender = {"M": "Male", "F": "Female"}.get(c.gender, "—")
-    sub = f"{c.race} · {gender}" + ("  (You)" if c.controlled else "")
+    sub = f"{c.race} · {gender} · {int(c.age)}" + ("  (You)" if c.controlled else "")
     surf.blit(font.render(sub, True, S.C_DIM), (x + 32, y + 22))
     y += 48
 
@@ -125,7 +125,13 @@ def draw_panel(surf, font, big, selected, villagers, world):
     pr = c.player_rel
     pcol = S.C_GOOD if pr >= 8 else (S.C_BAD if pr <= -8 else S.C_DIM)
     surf.blit(font.render(f"Likes you: {S.rel_label(pr)} ({int(pr):+d})", True, pcol), (x, y))
-    y += 26
+    y += 22
+    recent = sorted(c.opinions, key=lambda op: -abs(op["delta"]))
+    for op in recent[:2]:                       # the reasons behind the number
+        col = S.C_GOOD if op["delta"] > 0 else S.C_BAD
+        surf.blit(font.render(f"  {op['delta']:+d} {op['text']}", True, col), (x, y))
+        y += 18
+    y += 4
 
     # mood + health share the highlight box
     pygame.draw.rect(surf, S.C_PANEL2, (x - 4, y - 4, S.PANEL_W - 24, 28), border_radius=4)
