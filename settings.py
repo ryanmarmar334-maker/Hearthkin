@@ -119,6 +119,19 @@ BERRIES_PER_HARVEST = 5   # berries gained per bush harvest
 BERRY_FILL = 18           # hunger restored per berry eaten
 BERRY_SPOIL = 60.0        # game-seconds before a batch of berries rots
 
+# cooked meals: the payoff of the farming chain — far better than berries
+MEAL_FILL = 55            # hunger restored per cooked meal eaten
+
+# --- Health (survival stakes) ------------------------------------------
+# Needs at zero start hurting. Health drains while starving / parched /
+# exposed, and a villager whose health empties collapses where they stand.
+HEALTH_MAX = 100.0
+H_STARVE = 0.30           # health lost per game-sec at hunger 0  (~1.5 in-game h to drop)
+H_THIRST = 0.50           # dehydration hurts fastest
+H_EXPOSE = 0.25           # freezing / heatstroke at comfort 0
+H_REGEN  = 0.40           # health regained per game-sec once needs are met
+COLLAPSE_WAKE = 25.0      # health needed to stagger back up after a collapse
+
 # water: must craft a bucket to collect it; it fills thirst
 BUCKET_WATER = 8          # water units collected per trip (needs a bucket)
 WATER_FILL = 25           # thirst restored per water unit drunk
@@ -145,7 +158,10 @@ BUILDABLES = [
 TOOL_KINDS = ["axe", "pickaxe", "shovel", "hoe"]
 TOOL_MATS = ["wood", "stone", "metal"]
 TOOL_USES = {"wood": 15, "stone": 35, "metal": 80}   # uses before it breaks
-ACTION_TOOL = {"minetile": "pickaxe", "dig": "shovel"}  # gated actions -> tool
+# gated actions -> required tool (v0.8 promise, now enforced everywhere):
+# axe to chop trees, pickaxe to mine rock/tiles, shovel to dig, hoe to till.
+ACTION_TOOL = {"minetile": "pickaxe", "dig": "shovel",
+               "chop": "axe", "mine": "pickaxe"}       # tilling gates on hoe in tend
 
 # --- Skills (v0.9c-ii) — improve with use, speeding up work -----------
 SKILLS = ["woodcutting", "mining", "farming", "crafting", "smithing", "building"]

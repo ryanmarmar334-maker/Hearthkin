@@ -32,6 +32,7 @@ ACTION_LABEL = {
     "smelt": "smelting",
     "minetile": "mining",
     "dig": "digging",
+    "collapse": "collapsed",
 }
 
 
@@ -65,6 +66,8 @@ class Character:
         self.skills = {}          # skill name -> level (grows with use)
         self.path = []            # current A* waypoint list (px, py, z)
         self.path_goal = None     # (tile, z) the cached path heads to
+        self.health = S.HEALTH_MAX  # drains while starving/parched/exposed
+        self._warn_t = 0.0        # throttles "starving!" style warnings
 
     @property
     def pos(self):
@@ -150,6 +153,7 @@ class Character:
         """gdt = game-delta-time (real dt * speed); 0 when paused."""
         self._decay(gdt)
         self._thermal(gdt, world)
+        self._health(gdt, world)
         if not self.controlled and not self.action:   # the player drives their own char
             self._choose(world, others)
         if self.action:
@@ -185,6 +189,33 @@ class Character:
             c += S.COMFORT_REGEN * gdt                   # spring/autumn are mild
         self.needs["comfort"] = max(0.0, min(100.0, c))
 
+    def _health(self, gdt, world):
+        """Zero needs hurt: health drains while starving/parched/exposed, and
+        an empty health bar drops the character where they stand."""
+        if self.action and self.action["type"] == "collapse":
+            return                                   # the body has shut down; recovery
+        drain, cause = 0.0, None                     # happens in the collapse action
+        if self.needs["thirst"] <= 0:
+            drain += S.H_THIRST; cause = "parched!"
+        if self.needs["hunger"] <= 0:
+            drain += S.H_STARVE; cause = cause or "starving!"
+        if self.needs["comfort"] <= 0:
+            drain += S.H_EXPOSE
+            cause = cause or ("freezing!" if world.season == "Winter" else "heatstruck!")
+        if drain > 0:
+            self.health = max(0.0, self.health - drain * gdt)
+            self._warn_t -= gdt
+            if self._warn_t <= 0:                    # periodic cry for help
+                self.say(cause, S.C_BAD)
+                self._warn_t = 8.0
+        elif self.health < S.HEALTH_MAX:
+            self.health = min(S.HEALTH_MAX, self.health + S.H_REGEN * gdt)
+        if self.health <= 0:
+            if self.action and "order" in self.action:
+                self.action["order"]["taken"] = False  # drop any claimed job
+            self.action = {"type": "collapse", "t": 0.0, "timeout": 1e9}
+            self.say("collapsed!", S.C_BAD)
+
     def _update_mood(self):
         base = sum(self.needs.values()) / len(self.needs)
         self.mood = max(0.0, min(100.0, base + self._mood_offset()))
@@ -205,7 +236,7 @@ class Character:
             return
 
         if need == "hunger":
-            if world.berry_count() > 0:
+            if world.stock["food"] > 0 or world.berry_count() > 0:
                 self.action = {"type": "snack", "need": "hunger", "t": 0.0}
             else:
                 obj = world.nearest(self.pos, "food")
@@ -281,6 +312,14 @@ class Character:
             return
 
         self.label = ACTION_LABEL[a["type"]]
+
+        if a["type"] == "collapse":       # out cold where they fell
+            self.health = min(S.HEALTH_MAX, self.health + S.H_REGEN * 1.5 * gdt)
+            self.needs["energy"] = min(100.0, self.needs["energy"] + 4.0 * gdt)
+            if self.health >= S.COLLAPSE_WAKE:
+                self.say("staggers up", S.C_WARN)
+                self.action = None
+            return
 
         if a["type"] in ("wander", "goto"):
             tz = a.get("tz", self.z)
@@ -424,13 +463,20 @@ class Character:
                 self.action = None
 
     def _eat_from_store(self, world):
-        eaten = 0
+        meals = 0                     # cooked meals first — the farm chain's payoff
+        while self.needs["hunger"] < S.SATED and world.stock["food"] > 0:
+            world.stock["food"] -= 1
+            self.needs["hunger"] = min(100.0, self.needs["hunger"] + S.MEAL_FILL)
+            meals += 1
+        if meals:
+            self.say("hot meal!", S.C_GOOD)
+        eaten = 0                     # berries are the forage fallback
         while self.needs["hunger"] < S.SATED and world.berry_count() > 0:
             world.take_berry()
             self.needs["hunger"] = min(100.0, self.needs["hunger"] + S.BERRY_FILL)
             eaten += 1
         if eaten:
-            self.say(f"ate {eaten}", S.C_GOOD)
+            self.say(f"ate {eaten} berries", S.C_GOOD)
 
     def _drink_from_store(self, world):
         drank = 0
@@ -445,11 +491,32 @@ class Character:
         t = a["type"]
         obj = a.get("obj")
         if t == "chop":
-            msg, col = world.gather(obj, "wood")
+            res = world.use_tool("axe")
+            if res is None:
+                msg, col = ("need an axe", S.C_BAD)
+            else:
+                msg, col = world.gather(obj, "wood")
+                if res == "broke":
+                    self.say("axe broke!", S.C_BAD)
         elif t == "mine":
-            msg, col = world.gather(obj, "stone")
+            res = world.use_tool("pickaxe")
+            if res is None:
+                msg, col = ("need a pickaxe", S.C_BAD)
+            else:
+                msg, col = world.gather(obj, "stone")
+                if res == "broke":
+                    self.say("pickaxe broke!", S.C_BAD)
         elif t == "farm":
-            msg, col = world.tend_plot(obj)
+            if obj.state == "untilled":            # breaking ground takes a hoe
+                res = world.use_tool("hoe")
+                if res is None:
+                    msg, col = ("need a hoe", S.C_BAD)
+                else:
+                    msg, col = world.tend_plot(obj)
+                    if res == "broke":
+                        self.say("hoe broke!", S.C_BAD)
+            else:                                  # planting/harvest are by hand
+                msg, col = world.tend_plot(obj)
         elif t == "craft":
             msg, col = world.craft()
         elif t == "smelt":

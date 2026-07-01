@@ -127,10 +127,12 @@ def draw_panel(surf, font, big, selected, villagers, world):
     surf.blit(font.render(f"Likes you: {S.rel_label(pr)} ({int(pr):+d})", True, pcol), (x, y))
     y += 26
 
-    # mood
+    # mood + health share the highlight box
     pygame.draw.rect(surf, S.C_PANEL2, (x - 4, y - 4, S.PANEL_W - 24, 28), border_radius=4)
     surf.blit(font.render(f"Mood: {S.mood_label(c.mood)} ({int(c.mood)})",
                           True, _bar_color(c.mood)), (x, y))
+    hp = font.render(f"HP {int(c.health)}", True, _bar_color(c.health))
+    surf.blit(hp, (x + S.PANEL_W - 32 - hp.get_width(), y))
     y += 34
 
     surf.blit(font.render(f"Now: {c.label}", True, S.C_TEXT), (x, y))

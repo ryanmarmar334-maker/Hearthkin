@@ -339,7 +339,7 @@ def run(selftest=False):
     if selftest:
         print("SELFTEST OK — simulated", frames, "frames")
         for v in villagers:
-            print(f"  {v.name}: mood {int(v.mood)} "
+            print(f"  {v.name}: mood {int(v.mood)} hp {int(v.health)} "
                   f"needs={ {k:int(x) for k,x in v.needs.items()} } rel={v.rel}")
 
 

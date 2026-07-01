@@ -36,6 +36,8 @@ class World:
         self.berries = []        # perishable: list of {count, age} batches
         self.sel_recipe = 0      # which workbench recipe is selected
         self.tools = []          # durable tools: {kind, mat, uses}
+        for k in ("axe", "hoe"): # starter kit (replaced by point-buy at 1.0)
+            self.tools.append({"kind": k, "mat": "wood", "uses": S.TOOL_USES["wood"]})
         # built structures: build[y][x] = {"kind","mat"} or None (walls block)
         self.build = [[None for _ in range(S.GRID_W)] for _ in range(S.GRID_H)]
         self.indoor = [[False for _ in range(S.GRID_W)] for _ in range(S.GRID_H)]
