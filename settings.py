@@ -172,6 +172,14 @@ SKILL_CAP = 10.0
 SKILL_GAIN = 0.2          # levels gained per completed task
 SKILL_SPEED = 0.08        # each level shortens work time: t / (1 + level*this)
 
+# --- Thoughts & mood (living Sims) -------------------------------------
+# Thoughts are timed mood buffs/debuffs ("ate a hot meal +6") that stack
+# on top of the needs average — mood becomes a legible story, Sims-style.
+THOUGHT_TIME = 600.0      # default thought lifetime (half an in-game day)
+MOOD_WORK = 0.30          # mood sways work speed by ±this/2 (happy = faster)
+FRIEND_PULL = 6.0         # px of distance one relationship point is worth
+                          # when choosing someone to chat with
+
 # workbench recipes; press C in-game to pick which one to craft.
 # a {"tool": (kind, mat)} output crafts a durable tool instead of a stockpile item.
 RECIPES = [

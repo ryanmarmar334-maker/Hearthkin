@@ -133,32 +133,39 @@ def draw_panel(surf, font, big, selected, villagers, world):
                           True, _bar_color(c.mood)), (x, y))
     hp = font.render(f"HP {int(c.health)}", True, _bar_color(c.health))
     surf.blit(hp, (x + S.PANEL_W - 32 - hp.get_width(), y))
-    y += 34
+    y += 32
+
+    # thoughts: the story behind the mood number
+    strongest = sorted(c.thoughts, key=lambda th: -abs(th["mood"]))
+    for th in strongest[:3]:
+        col = S.C_GOOD if th["mood"] > 0 else S.C_BAD
+        surf.blit(font.render(f"{th['mood']:+d} {th['text']}", True, col), (x, y))
+        y += 18
 
     surf.blit(font.render(f"Now: {c.label}", True, S.C_TEXT), (x, y))
-    y += 30
+    y += 26
 
     surf.blit(font.render("NEEDS", True, S.C_DIM), (x, y))
     y += 20
     for n in S.NEEDS:
         _need_bar(surf, font, x, y, S.PANEL_W - 70, S.NEED_LABEL[n], c.needs[n])
-        y += 36
+        y += 32
 
-    y += 6
+    y += 4
     surf.blit(font.render("RELATIONSHIPS", True, S.C_DIM), (x, y))
-    y += 22
+    y += 20
     others = [o for o in villagers if o is not c]
     for o in others:
         score = c.rel.get(o.id, 0)
         col = S.C_GOOD if score >= 8 else (S.C_BAD if score <= -8 else S.C_DIM)
         line = f"{o.name}: {S.rel_label(score)} ({int(score):+d})"
         surf.blit(font.render(line, True, col), (x, y))
-        y += 22
+        y += 20
 
     skills = sorted(((k, lv) for k, lv in c.skills.items() if lv > 0.05),
                     key=lambda kv: -kv[1])
-    if skills:
-        y += 6
+    if skills and y < S.TOPBAR + S.PLAY_H - 160:   # keep clear of the stockpile
+        y += 4
         surf.blit(font.render("SKILLS", True, S.C_DIM), (x, y))
         y += 20
         for k, lv in skills[:2]:

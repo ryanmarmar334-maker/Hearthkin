@@ -68,6 +68,7 @@ class Character:
         self.path_goal = None     # (tile, z) the cached path heads to
         self.health = S.HEALTH_MAX  # drains while starving/parched/exposed
         self._warn_t = 0.0        # throttles "starving!" style warnings
+        self.thoughts = []        # timed mood buffs/debuffs: {text, mood, t}
 
     @property
     def pos(self):
@@ -99,6 +100,14 @@ class Character:
     def say(self, text, color):
         self.floats.append({"text": text, "color": color, "t": 2.6})
 
+    def think(self, text, mood, dur=S.THOUGHT_TIME):
+        """Add (or refresh) a timed mood buff/debuff — the Sims-style story."""
+        for th in self.thoughts:
+            if th["text"] == text:
+                th["t"] = dur                 # already feeling it; keep it fresh
+                return
+        self.thoughts.append({"text": text, "mood": mood, "t": dur})
+
     def skill_level(self, name):
         return self.skills.get(name, 0.0) if name else 0.0
 
@@ -107,7 +116,9 @@ class Character:
             self.skills[name] = min(S.SKILL_CAP, self.skills.get(name, 0.0) + S.SKILL_GAIN)
 
     def _work_time(self, name):
-        return S.WORK_TIME / (1.0 + self.skill_level(name) * S.SKILL_SPEED)
+        # skill makes work faster; so does a good mood (and a bad one drags)
+        pace = 1.0 - S.MOOD_WORK / 2 + S.MOOD_WORK * self.mood / 100.0
+        return S.WORK_TIME / ((1.0 + self.skill_level(name) * S.SKILL_SPEED) * pace)
 
     def goto(self, x, y, z=0):
         """Send this character to a point on level z (direct player movement)."""
@@ -158,6 +169,9 @@ class Character:
             self._choose(world, others)
         if self.action:
             self._perform(gdt, world, others)
+        for th in self.thoughts:
+            th["t"] -= gdt
+        self.thoughts = [th for th in self.thoughts if th["t"] > 0]
         self._update_mood()
         for f in self.floats:
             f["t"] -= gdt
@@ -181,6 +195,7 @@ class Character:
         elif world.season == "Winter":
             if world.indoor[ty][tx] and world.room_warm(tx, ty):
                 c += S.COMFORT_REGEN * gdt               # indoors by a fire
+                self.think("warmed by the fire", +4, 120)
             elif world.indoor[ty][tx]:
                 c -= S.COMFORT_DECAY * 0.4 * gdt         # indoors, but no fire
             else:
@@ -204,6 +219,7 @@ class Character:
             cause = cause or ("freezing!" if world.season == "Winter" else "heatstruck!")
         if drain > 0:
             self.health = max(0.0, self.health - drain * gdt)
+            self.think(cause.rstrip("!"), -10, 30)   # misery while it lasts
             self._warn_t -= gdt
             if self._warn_t <= 0:                    # periodic cry for help
                 self.say(cause, S.C_BAD)
@@ -215,10 +231,12 @@ class Character:
                 self.action["order"]["taken"] = False  # drop any claimed job
             self.action = {"type": "collapse", "t": 0.0, "timeout": 1e9}
             self.say("collapsed!", S.C_BAD)
+            self.think("passed out", -10, 1200)      # shaken for a full day
 
     def _update_mood(self):
         base = sum(self.needs.values()) / len(self.needs)
-        self.mood = max(0.0, min(100.0, base + self._mood_offset()))
+        felt = sum(th["mood"] for th in self.thoughts)
+        self.mood = max(0.0, min(100.0, base + self._mood_offset() + felt))
 
     # -- decision ------------------------------------------------------
     def _choose(self, world, others):
@@ -460,6 +478,8 @@ class Character:
             n = a["need"]
             self.needs[n] = min(100.0, self.needs[n] + S.RESTORE[n] * gdt)
             if self.needs[n] >= S.SATED:
+                if a["type"] == "sleep":
+                    self.think("well rested", +5)
                 self.action = None
 
     def _eat_from_store(self, world):
@@ -470,6 +490,7 @@ class Character:
             meals += 1
         if meals:
             self.say("hot meal!", S.C_GOOD)
+            self.think("ate a hot meal", +6)
         eaten = 0                     # berries are the forage fallback
         while self.needs["hunger"] < S.SATED and world.berry_count() > 0:
             world.take_berry()
@@ -556,6 +577,10 @@ class Character:
         d = S.REL_RATE * gdt
         self.rel[p.id] = _clamp(self.rel.get(p.id, 0) + d * self._rel_gain())
         p.rel[self.id] = _clamp(p.rel.get(self.id, 0) + d * p._rel_gain())
+        if self.rel[p.id] >= 30:                     # time with a real friend
+            self.think("chatted with a friend", +5, 300)
+        if p.rel[self.id] >= 30:
+            p.think("chatted with a friend", +5, 300)
 
     # -- movement / geometry ------------------------------------------
     def _step_toward(self, target, gdt, world, target_z=None):
@@ -594,13 +619,16 @@ class Character:
         return math.hypot(pos[0] - self.x, pos[1] - self.y) <= r
 
     def _nearest_other(self, others):
-        best, bd = None, 1e9
+        """Pick someone to chat with — friends pull harder than strangers,
+        so a bond a short walk away beats a stranger standing right here."""
+        best, bs = None, 1e9
         for o in others:
             if o is self:
                 continue
             d = math.hypot(o.x - self.x, o.y - self.y)
-            if d < bd:
-                best, bd = o, d
+            score = d - self.rel.get(o.id, 0) * S.FRIEND_PULL
+            if score < bs:
+                best, bs = o, score
         return best
 
     # -- drawing -------------------------------------------------------
