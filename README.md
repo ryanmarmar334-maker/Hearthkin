@@ -9,6 +9,13 @@ long-term vision is that you *request* things of your kin, and whether they
 listen depends on how much they like you (and whether they wanted to do it
 anyway).
 
+**Two front-ends, one simulation:**
+- `py main.py` — the classic 2D top-down view (pygame)
+- `py main3d.py` — **Hearthkin 3D** (alpha, Ursina/Panda3D): the same living
+  world as voxels. Trees have real height, water sits below the shore, night
+  falls in 3D. Orbit with **Q/E** + mouse wheel, pan with **WASD**, left-click
+  to select/move, right-click to make requests — same sim, same villagers.
+
 ## Current version — v0.3
 
 A living glade you steward across three layers:
