@@ -8,9 +8,10 @@
 #        py main3d.py --shot        (2s window, saves shot3d.png, quits)
 #
 # Controls:
-#   WASD / arrows  pan camera        Q / E   rotate camera
-#   mouse wheel    zoom              Space   pause    + / -  speed
-#   L-click        select villager / move your character
+#   WASD / arrows  move YOUR character (camera-relative); camera follows you
+#   Q / E          rotate camera      mouse wheel   zoom
+#   Space          pause              + / -         speed
+#   L-click        select villager / send your character walking there
 #   R-click        ask the selected villager to eat/drink/work/chat there
 #   Esc            quit
 
@@ -231,9 +232,31 @@ paused = False
 rebuild_t = 0.0
 shot_t = 0.0
 
-# camera rig: orbit around a focus point
+# camera rig: orbits the player — the focus tracks them every frame
 focus = Vec3(player.x / TILE, 0, player.y / TILE)
 cam_yaw, cam_pitch, cam_dist = 45.0, 32.0, 20.0
+
+
+def walk_player(gdt):
+    """Direct WASD movement, camera-relative, sliding along blocked tiles."""
+    fwd_in = (held_keys['w'] + held_keys['up arrow']
+              - held_keys['s'] - held_keys['down arrow'])
+    str_in = (held_keys['d'] + held_keys['right arrow']
+              - held_keys['a'] - held_keys['left arrow'])
+    if not (fwd_in or str_in) or gdt <= 0:
+        return
+    f = camera.forward; f = Vec3(f.x, 0, f.z).normalized()
+    r = camera.right;   r = Vec3(r.x, 0, r.z).normalized()
+    d = (f * fwd_in + r * str_in).normalized() * S.SPEED * gdt
+    player.action = None                    # you steer now; drop any click-order
+    player.path = []
+    player.label = "walking"
+    nx = player.x + d.x                     # per-axis, so walls let you slide
+    if world.walk3(player.z, int(nx // TILE), int(player.y // TILE)):
+        player.x = nx
+    ny = player.y + d.z
+    if world.walk3(player.z, int(player.x // TILE), int(ny // TILE)):
+        player.y = ny
 
 
 def apply_camera():
@@ -304,7 +327,7 @@ def hud_text(cal):
             lines.append(f"  {th['mood']:+d} {th['text']}")
     if world.notice_t > 0:
         lines.append(">> " + world.notice)
-    lines.append("L-click move/select · R-click request · WASD pan · QE rotate · wheel zoom")
+    lines.append("WASD move · QE rotate · wheel zoom · L-click move/select · R-click request")
     return "\n".join(lines)
 
 
@@ -335,16 +358,10 @@ def update():                                              # noqa: A001 (ursina 
         destroy(dynamic)
         dynamic = build_dynamic(world)
 
-    # camera
-    pan = 14 * time.dt
-    yr = radians(cam_yaw)
-    fwd = Vec3(-sin(yr), 0, -cos(yr))
-    right = Vec3(-fwd.z, 0, fwd.x)
-    move = (held_keys['w'] + held_keys['up arrow'] - held_keys['s'] - held_keys['down arrow'])
-    strafe = (held_keys['d'] + held_keys['right arrow'] - held_keys['a'] - held_keys['left arrow'])
-    focus += (fwd * move + right * strafe) * pan
-    focus.x = max(0, min(S.GRID_W, focus.x))
-    focus.z = max(0, min(S.GRID_H, focus.z))
+    # you steer your character; the camera glides after them
+    walk_player(gdt)
+    target = Vec3(player.x / TILE, max(0, player.z), player.y / TILE)
+    focus = lerp(focus, target, min(1, 6 * time.dt))
     cam_yaw += (held_keys['e'] - held_keys['q']) * 70 * time.dt
     apply_camera()
 
