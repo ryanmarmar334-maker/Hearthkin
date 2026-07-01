@@ -233,7 +233,8 @@ def run(selftest=False):
                                 if selected.controlled:
                                     selected.action = req[1]   # you obey your own commands
                                 else:
-                                    selected.consider_request(*req)
+                                    ok, reply = selected.consider_request(*req)
+                                    world.set_notice(f"{selected.name}: {reply}")
                     elif not build_mode and view_z < 0 and selected is not None:
                         bx, by = wx // S.TILE, wy // S.TILE
                         if (0 <= bx < S.GRID_W and 0 <= by < S.GRID_H

@@ -264,9 +264,10 @@ class Character:
                 "t": 0.0, "work": 0.0, "timeout": 40.0}
 
     def _set_wander(self, world):
+        # drift to a nearby spot, clamped to the whole map (not just the viewport)
         import random
-        tx = max(20, min(S.PLAY_W - 20, self.x + random.uniform(-160, 160)))
-        ty = max(20, min(S.PLAY_H - 20, self.y + random.uniform(-160, 160)))
+        tx = max(20, min(S.WORLD_W - 20, self.x + random.uniform(-160, 160)))
+        ty = max(20, min(S.WORLD_H - 20, self.y + random.uniform(-160, 160)))
         self.action = {"type": "wander", "target": (tx, ty), "t": 0.0}
 
     # -- carrying out an action ---------------------------------------
